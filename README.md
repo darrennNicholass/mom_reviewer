@@ -79,8 +79,8 @@ All settings are server-side; none is embedded in frontend assets.
 
 | Variable | Purpose / default |
 | --- | --- |
-| `APP_ENV` | `development` locally; `production` for HTTPS; Vercel always enables Secure cookies |
-| `APP_RUNTIME` | `local` by default; `vercel` for local serverless simulation; hosting auto-detects `VERCEL=1` |
+| `APP_ENV` | `development` locally; set `production` on any HTTPS deployment to enable Secure cookies |
+| `APP_RUNTIME` | `local` by default; set `vercel` on Vercel and for local serverless simulation. Vercel's `VERCEL=1` is also detected, but it is opt-in per project, so set this explicitly |
 | `MEMBER_PASSWORD` | Shared member secret; at least 12 characters, no default password |
 | `OPENAI_API_KEY` | Credential for the configured OpenAI-compatible provider; currently a Gemini API key |
 | `LLM_BASE_URL` | Provider endpoint; HTTPS required in production; Gemini uses `https://generativelanguage.googleapis.com/v1beta/openai/` |

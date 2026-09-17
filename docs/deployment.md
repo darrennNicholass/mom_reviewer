@@ -84,6 +84,8 @@ Set these as server-side Environment Variables in Project Settings. Do not uploa
 
 | Variable | Value |
 | --- | --- |
+| `APP_RUNTIME` | `vercel` — **required**, see the warning below |
+| `APP_ENV` | `production` — **required**, see the warning below |
 | `MEMBER_PASSWORD` | unique strong shared password, minimum 12 characters |
 | `OPENAI_API_KEY` | credential for the approved OpenAI-compatible provider |
 | `LLM_BASE_URL` | provider endpoint; HTTPS is enforced in production |
@@ -92,12 +94,20 @@ Set these as server-side Environment Variables in Project Settings. Do not uploa
 | `REFERENCE_BUNDLE_TOKEN` | the read-only fine-grained token |
 | `REFERENCE_BUNDLE_SHA256` | the checksum printed by preparation |
 
+### Set `APP_RUNTIME` and `APP_ENV` explicitly; do not rely on auto-detection
+
+`VERCEL` and `VERCEL_ENV` are **system environment variables, and they are opt-in per project.** They only exist if "Enable access to System Environment Variables" is checked in the project's Environment Variables settings. Vercel's own documentation describes `VERCEL=1` as an indicator that system variables *have been exposed*.
+
+If that setting is off, the application sees no hosting marker and falls back to local mode. The consequences are serious: a child-process worker the serverless runtime cannot spawn, a reference bundle path on a read-only filesystem, in-memory sessions that do not survive an instance change, and session cookies **without the `Secure` flag**.
+
+Setting both variables explicitly removes that dependency entirely. Auto-detection still works when the system variables are exposed, so the explicit values make the deployment correct either way. A blank value is treated as unset rather than as an error.
+
 Leave these alone unless you have a specific reason:
 
-- `APP_ENV` / `APP_RUNTIME` — Vercel sets `VERCEL=1`, which turns on serverless mode and Secure cookies automatically. `APP_RUNTIME=vercel` exists for local simulation only.
-- `EMBEDDING_MODEL_DIR` / `REFERENCE_BUNDLE_PATH` — correct serverless defaults are already applied; the bundle path is forced to temporary storage regardless of what you set.
+- `EMBEDDING_MODEL_DIR` — the serverless default `model_assets` is already correct. If you set it, your value wins and the build's model will not be found.
+- `REFERENCE_BUNDLE_PATH` — ignored on serverless; the bundle is always cached in temporary storage.
 - `FRONTEND_ORIGIN` — keep empty for same-origin hosting. It never accepts `*`.
-- `MAX_UPLOAD_MB` — see below; serverless clamps it anyway.
+- `MAX_UPLOAD_MB` — serverless clamps it to 4 MiB regardless.
 - `PORT` — used only by `start.sh` outside Vercel.
 
 Never send credentials through chat, tickets, or logs. Configure them directly in the Vercel dashboard or CLI.

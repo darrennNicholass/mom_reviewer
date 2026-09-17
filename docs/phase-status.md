@@ -34,7 +34,7 @@ What changed:
 - `vercel.json` sets the FastAPI framework preset, the public model build command, `maxDuration: 300`, and `excludeFiles` covering data, output, tests, docs, `.env`, `.git`, PDFs, databases, virtualenvs, and caches.
 - `.vercelignore` restricts CLI source uploads to an explicit allowlist.
 - `render.yaml` was deleted. `Dockerfile` moved to Python 3.12 and remains an optional local/container path only.
-- Serverless mode is auto-detected from `VERCEL=1`, which also forces Secure cookies. `APP_RUNTIME=vercel` exists for local simulation.
+- Serverless mode is selected by `APP_RUNTIME=vercel`, with `APP_ENV=production` enabling Secure cookies. Vercel's `VERCEL`/`VERCEL_ENV` markers are detected as well, but they are opt-in per project, so a deployment sets both variables explicitly instead of relying on them. Blank values are treated as unset.
 - The private bundle path is forced to temporary scratch storage on serverless runtimes; the public model defaults to `model_assets/`.
 - Upload size is clamped to 4 MiB on serverless, below the platform's 4.5 MB request-body cap. The UI reads the effective limit from the login/session response.
 - Review work runs in a single-worker `ThreadPoolExecutor` on serverless and a single-worker `ProcessPoolExecutor` locally.
@@ -83,7 +83,7 @@ Remaining for the owner: creating the new repository and pushing the reviewed ex
 
 ## 8. Verification — local suite passing, hosted checks deferred
 
-The backend suite passes with 26 tests including model-enabled integration, exercising the real parser, deterministic validator, ONNX retrieval, worker, provider SDK, and a local fake AI HTTP server. Both the local process path and the serverless thread path are covered, along with cross-instance cookie authentication, tamper/expiry/password-rotation rejection, logout, pre-body rejection of anonymous uploads, origin checks, upload limits, invalid and locked PDFs, oversized documents, provider failure and cleanup, the reference privacy boundary, tolerance of differently wrapped provider replies, sanitization of invalid provider responses, root dependency pins, and the export leak guard.
+The backend suite passes with 30 tests including model-enabled integration, exercising the real parser, deterministic validator, ONNX retrieval, worker, provider SDK, and a local fake AI HTTP server. Both the local process path and the serverless thread path are covered, along with cross-instance cookie authentication, tamper/expiry/password-rotation rejection, logout, pre-body rejection of anonymous uploads, origin checks, upload limits, invalid and locked PDFs, oversized documents, provider failure and cleanup, the reference privacy boundary, tolerance of differently wrapped provider replies, sanitization of invalid provider responses, runtime selection with blank or absent hosting markers, root dependency pins, and the export leak guard.
 
 Browser smoke tests pass in serverless simulation using Edge via Playwright. The private regression corpus of 41 PDFs parses and validates with unchanged aggregate findings. Retrieval parity previously showed identical top-five results for all 41 queries.
 

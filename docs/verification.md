@@ -19,11 +19,12 @@ python -m unittest discover -s tests -v
 
 | Check | Observed result |
 | --- | --- |
-| Backend suite | **26 tests passed**, including the model-enabled integration test |
+| Backend suite | **30 tests passed**, including the model-enabled integration test |
 | Dependency discovery | Root `requirements.txt` carries the pinned dependencies directly, with no include directive and no byte-order mark, and is asserted identical to `backend/requirements.txt`. Fixed after a real Vercel build failed to parse an include at the root |
 | Real pipeline with synthetic PDF | PDF parser → deterministic validator → ONNX retrieval → structured prompt → local fake AI server → original response schema |
 | Both runtime paths | Local single-process worker and serverless single-thread worker both exercised end to end |
-| Serverless configuration | `VERCEL=1` forces serverless mode, Secure cookies, `model_assets` model directory, temporary bundle path, and a 4 MiB upload clamp even when `MAX_UPLOAD_MB` is larger |
+| Serverless configuration | `APP_RUNTIME=vercel` selects serverless mode, and `APP_ENV=production` Secure cookies, with `model_assets` model directory, temporary bundle path, and a 4 MiB upload clamp even when `MAX_UPLOAD_MB` is larger. `VERCEL`, `VERCEL_ENV`, `VERCEL_URL`, and `VERCEL_DEPLOYMENT_ID` are each accepted as hosting markers, and `VERCEL=0` is not |
+| Blank environment values | A variable present but empty or whitespace-only is treated as unset for `APP_RUNTIME`, `APP_ENV`, `LLM_MODEL`, `LLM_TIMEOUT_SECONDS`, `MAX_UPLOAD_MB`, and the path settings. Added after a real Vercel deployment crashed on import with `APP_RUNTIME must be local or vercel`; genuinely invalid values still fail |
 | Cross-instance sessions | A cookie issued by one application instance validates on a separate instance, surviving simulated cold starts |
 | Cookie rejection | Tampered signature, malformed token, expired token, rotated password, and unconfigured password all rejected |
 | Browser logout | Logout over HTTP clears the cookie at the correct domain/path; the following `/review` returns 401 |

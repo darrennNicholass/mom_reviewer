@@ -64,6 +64,76 @@ class VercelTests(unittest.TestCase):
             self.assertFalse(second.get("/auth/session").json()["authenticated"])
             self.assertEqual(second.post("/review").status_code, 401)
 
+    # Vercel's system variables are opt-in per project, so tests must be able to
+    # simulate a deployment where none of them exist.
+    NO_SYSTEM_VARS = {"VERCEL": "", "VERCEL_ENV": "", "VERCEL_URL": "", "VERCEL_DEPLOYMENT_ID": ""}
+
+    def test_blank_environment_values_behave_as_unset(self):
+        # Reproduces the production import crash: a dashboard variable that
+        # exists with an empty value must not be read as an invalid setting.
+        for blank in ("", "   ", "\n", "\t"):
+            with patch.dict(os.environ, {**self.NO_SYSTEM_VARS, "APP_RUNTIME": blank,
+                                         "APP_ENV": blank, "MAX_UPLOAD_MB": blank,
+                                         "LLM_TIMEOUT_SECONDS": blank, "LLM_MODEL": blank,
+                                         "EMBEDDING_MODEL_DIR": blank}):
+                get_settings.cache_clear()
+                settings = get_settings()
+                self.assertFalse(settings.serverless)
+                self.assertFalse(settings.production)
+                self.assertEqual(settings.llm_timeout_seconds, 90.0)
+                self.assertEqual(settings.max_upload_bytes, 10 * 1024 * 1024)
+                self.assertEqual(settings.llm_model, "gpt-4o-mini")
+                self.assertEqual(settings.model_dir, ROOT / "data/models/all-MiniLM-L6-v2")
+
+    def test_explicit_runtime_selects_serverless_without_system_variables(self):
+        # A deployment must reach serverless mode and Secure cookies from its own
+        # configuration, never from VERCEL=1 being exposed.
+        with patch.dict(os.environ, {**self.NO_SYSTEM_VARS, "APP_RUNTIME": "vercel",
+                                     "APP_ENV": "production", "MEMBER_PASSWORD": PASSWORD,
+                                     "LLM_BASE_URL": "https://example.invalid/v1",
+                                     # Blank so the serverless defaults apply rather than
+                                     # a local .env path leaking into the assertion.
+                                     "EMBEDDING_MODEL_DIR": "", "REFERENCE_BUNDLE_PATH": "",
+                                     "MAX_UPLOAD_MB": ""}):
+            get_settings.cache_clear()
+            settings = get_settings()
+            self.assertTrue(settings.serverless)
+            self.assertTrue(settings.production)
+            self.assertEqual(settings.max_upload_bytes, 4 * 1024 * 1024)
+            self.assertEqual(settings.reference_bundle,
+                             Path(tempfile.gettempdir()) / "mom-reviewer/reference.zip")
+            self.assertEqual(settings.model_dir, ROOT / "model_assets")
+
+    def test_system_variables_alone_still_detect_hosting(self):
+        # When the project does expose them, either marker is enough.
+        for marker in ("VERCEL", "VERCEL_ENV", "VERCEL_URL", "VERCEL_DEPLOYMENT_ID"):
+            value = "production" if marker == "VERCEL_ENV" else "1"
+            with patch.dict(os.environ, {**self.NO_SYSTEM_VARS, marker: value,
+                                         "APP_RUNTIME": "", "APP_ENV": "development",
+                                         "MEMBER_PASSWORD": PASSWORD,
+                                         "LLM_BASE_URL": "https://example.invalid/v1"}):
+                get_settings.cache_clear()
+                settings = get_settings()
+                self.assertTrue(settings.serverless, marker)
+                self.assertTrue(settings.production, marker)
+        # A disabled marker must not be mistaken for hosting.
+        with patch.dict(os.environ, {**self.NO_SYSTEM_VARS, "VERCEL": "0", "APP_RUNTIME": ""}):
+            get_settings.cache_clear()
+            self.assertFalse(get_settings().serverless)
+
+    def test_genuinely_invalid_runtime_and_environment_still_fail(self):
+        for value in ("production", "serverless", "vercel-prod", "prod"):
+            with patch.dict(os.environ, {**self.NO_SYSTEM_VARS, "APP_RUNTIME": value}):
+                get_settings.cache_clear()
+                with self.assertRaises(ValueError):
+                    get_settings()
+        for value in ("prod", "staging", "live"):
+            with patch.dict(os.environ, {**self.NO_SYSTEM_VARS, "APP_RUNTIME": "local",
+                                         "APP_ENV": value}):
+                get_settings.cache_clear()
+                with self.assertRaises(ValueError):
+                    get_settings()
+
     def test_root_requirements_are_parseable_and_match_backend(self):
         def pins(path):
             entries = []
