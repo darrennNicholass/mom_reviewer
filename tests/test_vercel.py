@@ -64,6 +64,27 @@ class VercelTests(unittest.TestCase):
             self.assertFalse(second.get("/auth/session").json()["authenticated"])
             self.assertEqual(second.post("/review").status_code, 401)
 
+    def test_root_requirements_are_parseable_and_match_backend(self):
+        def pins(path):
+            entries = []
+            for line in path.read_text(encoding="utf-8").splitlines():
+                stripped = line.strip()
+                if stripped and not stripped.startswith("#"):
+                    entries.append(stripped)
+            return entries
+
+        root_pins = pins(ROOT / "requirements.txt")
+        backend_pins = pins(ROOT / "backend/requirements.txt")
+        # Vercel's dependency discovery cannot follow "-r" includes, so the root
+        # file must list real pins. Duplication is only safe if it cannot drift.
+        self.assertEqual(root_pins, backend_pins)
+        self.assertTrue(root_pins)
+        for entry in root_pins:
+            self.assertNotIn("-r", entry.split("=")[0])
+            self.assertRegex(entry, r"^[A-Za-z0-9_.\-]+==[0-9][0-9A-Za-z.\-]*$")
+        # No byte-order mark: Vercel reports unparseable requirements otherwise.
+        self.assertFalse((ROOT / "requirements.txt").read_bytes().startswith(b"\xef\xbb\xbf"))
+
     def test_root_entrypoint_and_packaging_configuration(self):
         configuration = json.loads((ROOT / "vercel.json").read_text())
         self.assertEqual(configuration["framework"], "fastapi")

@@ -1,2 +1,17 @@
-# Vercel discovers dependencies at the project root.
--r backend/requirements.txt
+# Runtime dependencies for Vercel, which discovers them at the project root.
+#
+# These pins MUST stay identical to backend/requirements.txt, which remains the
+# source of truth for local runs and the optional container. They are duplicated
+# here instead of being pulled in with an include directive, because Vercel's
+# dependency discovery fails to parse such an include. tests/test_vercel.py
+# asserts the two files match, so drift breaks the test suite, not production.
+fastapi==0.139.0
+uvicorn==0.50.0
+python-multipart==0.0.32
+pymupdf==1.28.0
+openai==2.44.0
+numpy==2.3.5
+onnxruntime==1.27.0
+tokenizers==0.22.2
+httpx==0.28.1
+python-dotenv==1.2.2

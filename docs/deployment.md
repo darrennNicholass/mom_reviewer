@@ -41,7 +41,9 @@ Import the new source repository in Vercel, then confirm:
 
 In the exported release, that root directory is the repository root, so Root Directory stays `./`. If you instead import a repository where the application is nested one level deeper, set Root Directory to that inner folder; otherwise Vercel will not find `index.py` or `requirements.txt`.
 
-`index.py` exports the FastAPI instance as `app`, which is one of Vercel's supported entrypoint filenames. Root `requirements.txt` points at `backend/requirements.txt`. `.vercelignore` limits what the CLI uploads, and `vercel.json`'s `excludeFiles` keeps private and local paths out of the function bundle.
+`index.py` exports the FastAPI instance as `app`, which is one of Vercel's supported entrypoint filenames. Root `requirements.txt` lists the pinned runtime dependencies directly; Vercel's dependency discovery cannot follow an include directive pointing at `backend/requirements.txt`, so the pins are duplicated and `tests/test_vercel.py` asserts the two files stay identical. `.vercelignore` limits what the CLI uploads, and `vercel.json`'s `excludeFiles` keeps private and local paths out of the function bundle.
+
+If you change a dependency version, change it in **both** `backend/requirements.txt` and root `requirements.txt`. The test suite fails if they diverge.
 
 Local Python here is 3.14, while Vercel and the optional container target 3.12. Linux CPython 3.12 wheel availability was checked for all runtime dependencies; the hosted install itself has not been run.
 

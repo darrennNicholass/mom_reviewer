@@ -19,7 +19,8 @@ python -m unittest discover -s tests -v
 
 | Check | Observed result |
 | --- | --- |
-| Backend suite | **25 tests passed**, including the model-enabled integration test |
+| Backend suite | **26 tests passed**, including the model-enabled integration test |
+| Dependency discovery | Root `requirements.txt` carries the pinned dependencies directly, with no include directive and no byte-order mark, and is asserted identical to `backend/requirements.txt`. Fixed after a real Vercel build failed to parse an include at the root |
 | Real pipeline with synthetic PDF | PDF parser → deterministic validator → ONNX retrieval → structured prompt → local fake AI server → original response schema |
 | Both runtime paths | Local single-process worker and serverless single-thread worker both exercised end to end |
 | Serverless configuration | `VERCEL=1` forces serverless mode, Secure cookies, `model_assets` model directory, temporary bundle path, and a 4 MiB upload clamp even when `MAX_UPLOAD_MB` is larger |
@@ -85,7 +86,7 @@ No confidential source document was deleted. Legacy diagnostic copies remain onl
 | Files | Purpose |
 | --- | --- |
 | `.gitignore`, `.dockerignore`, `.vercelignore` | Exclude private artifacts from Git additions, Docker contexts, and Vercel source uploads |
-| `index.py`, `requirements.txt`, `.python-version`, `vercel.json` | Vercel FastAPI entrypoint, dependency entrypoint, Python 3.12 target, and build/function/packaging configuration |
+| `index.py`, `requirements.txt`, `.python-version`, `vercel.json` | Vercel FastAPI entrypoint, root dependency pins mirroring `backend/requirements.txt`, Python 3.12 target, and build/function/packaging configuration |
 | `.env.example` | Server-side configuration template matching what the code reads |
 | `Dockerfile`, `start.sh` | Optional non-root local container on Python 3.12; not used by Vercel |
 | `README.md`, `README_hf.md` | Current setup guide and retirement of the old hosting instructions |

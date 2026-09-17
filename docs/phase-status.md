@@ -30,7 +30,7 @@ The initial refactor targeted Render. After the owner changed the target, the co
 What changed:
 
 - `index.py` exports the FastAPI app at a Vercel-supported entrypoint.
-- Root `requirements.txt` points at `backend/requirements.txt`; `.python-version` pins 3.12.
+- Root `requirements.txt` lists the pinned runtime dependencies directly, mirroring `backend/requirements.txt` because Vercel's dependency discovery cannot follow an include directive; a test asserts the two never drift. `.python-version` pins 3.12.
 - `vercel.json` sets the FastAPI framework preset, the public model build command, `maxDuration: 300`, and `excludeFiles` covering data, output, tests, docs, `.env`, `.git`, PDFs, databases, virtualenvs, and caches.
 - `.vercelignore` restricts CLI source uploads to an explicit allowlist.
 - `render.yaml` was deleted. `Dockerfile` moved to Python 3.12 and remains an optional local/container path only.
@@ -83,7 +83,7 @@ Remaining for the owner: creating the new repository and pushing the reviewed ex
 
 ## 8. Verification — local suite passing, hosted checks deferred
 
-The backend suite passes with 25 tests including model-enabled integration, exercising the real parser, deterministic validator, ONNX retrieval, worker, provider SDK, and a local fake AI HTTP server. Both the local process path and the serverless thread path are covered, along with cross-instance cookie authentication, tamper/expiry/password-rotation rejection, logout, pre-body rejection of anonymous uploads, origin checks, upload limits, invalid and locked PDFs, oversized documents, provider failure and cleanup, the reference privacy boundary, tolerance of differently wrapped provider replies, sanitization of invalid provider responses, and the export leak guard.
+The backend suite passes with 26 tests including model-enabled integration, exercising the real parser, deterministic validator, ONNX retrieval, worker, provider SDK, and a local fake AI HTTP server. Both the local process path and the serverless thread path are covered, along with cross-instance cookie authentication, tamper/expiry/password-rotation rejection, logout, pre-body rejection of anonymous uploads, origin checks, upload limits, invalid and locked PDFs, oversized documents, provider failure and cleanup, the reference privacy boundary, tolerance of differently wrapped provider replies, sanitization of invalid provider responses, root dependency pins, and the export leak guard.
 
 Browser smoke tests pass in serverless simulation using Edge via Playwright. The private regression corpus of 41 PDFs parses and validates with unchanged aggregate findings. Retrieval parity previously showed identical top-five results for all 41 queries.
 
