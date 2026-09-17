@@ -1,0 +1,18 @@
+# Deny by default. Private data, .git, virtualenvs, reports, and .env never
+# enter the build context, even while historical Git tracking is unresolved.
+**
+!Dockerfile
+!start.sh
+!backend/
+!backend/requirements.txt
+!backend/app/
+!backend/app/**
+!frontend/
+!frontend/index.html
+!frontend/styles.css
+!frontend/app.js
+!frontend/demo.js
+!scripts/
+!scripts/prepare_model.py
+**/__pycache__/
+**/*.pyc

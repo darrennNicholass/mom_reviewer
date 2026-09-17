@@ -1,0 +1,4 @@
+# Only needed to export/compare the OLD Chroma index, never on the web server.
+-r requirements.txt
+chromadb==1.5.9
+sentence-transformers==5.6.0

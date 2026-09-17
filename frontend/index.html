@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A focused Meeting Minutes checker for AIESEC members, with a synthetic public demonstration.">
+  <title>MoM Reviewer — Meeting Minutes Checker</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="shell">
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="MoM Reviewer home"><span class="brand-mark" aria-hidden="true">m.</span><span>MoM Reviewer<span class="brand-caption">Meeting Minutes checker</span></span></a>
+      <span class="header-note">A little clarity before you submit.</span>
+    </header>
+
+    <main id="main">
+      <section id="access-view" class="view access-layout" aria-labelledby="access-title">
+        <div class="intro">
+          <p class="eyebrow">For your next meeting minutes</p>
+          <h1 id="access-title" tabindex="-1">Review your<br>meeting minutes.</h1>
+          <p class="lead">Check the structure. Catch inconsistencies.<br class="desktop-break"> Send your document with a clearer picture.</p>
+          <ol class="flow" aria-label="How a review works"><li><span>01</span>Upload a PDF</li><li><span>02</span>Check the document</li><li><span>03</span>Read the findings</li></ol>
+        </div>
+        <div class="access-panel">
+          <p class="eyebrow">Start here</p>
+          <h2>Choose your access</h2>
+          <p class="muted">One tool. Two ways to explore.</p>
+          <button id="member-choice" class="access-choice" type="button"><span><strong>AIESEC Member</strong><small>Use your member password to review a PDF.</small></span><span aria-hidden="true">↗</span></button>
+          <button id="demo-choice" class="access-choice" type="button"><span><strong>Anonymous</strong><small>See a fictional document and example review.</small></span><span aria-hidden="true">↗</span></button>
+          <p class="access-footnote">Real document reviews are available to members only.</p>
+        </div>
+      </section>
+
+      <section id="password-view" class="view narrow" hidden aria-labelledby="password-title">
+        <button class="back-link" data-action="home" type="button">← Back to access</button>
+        <p class="eyebrow">AIESEC Member access</p>
+        <h1 id="password-title" tabindex="-1">Welcome back.</h1>
+        <p class="lead">Enter the shared member password to check your Meeting Minutes.</p>
+        <form id="login-form">
+          <label for="password">Member password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="1024" aria-describedby="login-error">
+          <p id="login-error" class="error-message" role="alert" hidden></p>
+          <button id="login-button" class="button primary full-width" type="submit">Continue <span aria-hidden="true">→</span></button>
+        </form>
+        <p class="small muted">Your password is checked securely by the server.</p>
+      </section>
+
+      <section id="upload-view" class="view narrow wide" hidden aria-labelledby="upload-title">
+        <div class="view-topline"><p class="eyebrow">Member workspace</p><button class="back-link" data-action="logout" type="button">Leave member access</button></div>
+        <h1 id="upload-title" tabindex="-1">Ready for a second look?</h1>
+        <p class="lead">Upload your Meeting Minutes PDF to check its structure and content.</p>
+        <div id="dropzone" class="dropzone">
+          <svg class="document-icon" width="38" height="46" viewBox="0 0 38 46" fill="none" aria-hidden="true"><path d="M8 2h15l10 10v30H8zM23 2v11h10M14 22h13M14 28h13M14 34h8" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+          <h2>Drop your PDF here</h2>
+          <p class="muted">or choose it from your device</p>
+          <button id="choose-file" class="button secondary" type="button">Choose file</button>
+          <input id="file-input" type="file" accept="application/pdf,.pdf" hidden>
+          <p id="file-limit" class="small muted">PDF only · Up to 10 MiB · 50 pages</p>
+        </div>
+        <div id="selected-file" class="selected-file" hidden><span id="filename"></span><button id="remove-file" class="text-button" type="button">Remove</button></div>
+        <p id="upload-error" class="error-message" role="alert" hidden></p>
+        <button id="review-button" class="button primary full-width" type="button" disabled>Review document <span aria-hidden="true">→</span></button>
+        <p class="small muted privacy-note">Your document text is sent to the configured AI provider for this review. Uploads are not added to the reference collection.</p>
+      </section>
+
+      <section id="loading-view" class="view narrow loading-view" hidden aria-labelledby="loading-title" aria-busy="true">
+        <span class="loader" aria-hidden="true"></span>
+        <p class="eyebrow">Review in progress</p>
+        <h1 id="loading-title" tabindex="-1">Reviewing your document…</h1>
+        <p class="lead" role="status">Checking document structure and content.<br>This may take a little while.</p>
+      </section>
+
+      <section id="demo-view" class="view" hidden aria-labelledby="demo-title">
+        <button class="back-link" data-action="home" type="button">← Back to access</button>
+        <div class="demo-heading"><div><p class="eyebrow">Anonymous demonstration</p><h1 id="demo-title" tabindex="-1">A small example.<br>A clearer document.</h1></div><span class="mode-label">100% fictional</span></div>
+        <div class="demo-layout">
+          <article class="example-paper" aria-label="Fictional Meeting Minutes example">
+            <div class="paper-top"><span>EXAMPLE ORGANIZATION</span><span>MoM / 01</span></div>
+            <h2>Example Workshop Discussion</h2><p class="paper-subtitle">MINUTES OF MEETING · SYNTHETIC EXAMPLE</p>
+            <dl class="example-details"><div><dt>Participants</dt><dd>Alex Example, Jamie Example</dd></div><div><dt>Meeting date</dt><dd>Monday, 1 January 2030</dd></div></dl>
+            <h3>Meeting Process</h3><p>Workshop planning: the example workshop will be online.</p>
+            <h3>Meeting Result</h3><ol><li>Hold the example workshop at Example Hall.</li><li>Prepare a sample agenda.</li><li>Discuss the sample at the next meeting.</li></ol>
+            <p class="paper-footer">Created from scratch for this demonstration.</p>
+          </article>
+          <div class="demo-explanation"><p class="eyebrow">From document to findings</p><h2>Small details<br>are easy to miss.</h2><p>This example contains a weekday mismatch, an agenda without bullet points, and an inconsistent workshop format.</p><p>See how rule-based findings and an AI review are presented together.</p><button id="demo-review-button" class="button primary" type="button">View example review <span aria-hidden="true">→</span></button><p class="small muted">An illustrative result. No uploads, live AI calls, or private reference documents.</p></div>
+        </div>
+      </section>
+
+      <section id="result-view" class="view result-view" hidden aria-labelledby="result-title">
+        <div class="view-topline"><p id="result-mode" class="eyebrow">Document review</p><button id="result-back" class="back-link" type="button">Review another document</button></div>
+        <h1 id="result-title" tabindex="-1">Your review, at a glance.</h1>
+        <p id="result-filename" class="result-filename"></p>
+        <p id="result-demo-note" class="demo-note" hidden>Synthetic demonstration · This is an illustrative result, not a live review.</p>
+        <div class="review-summary"><span class="summary-label">AI assessment</span><strong id="result-assessment"></strong><p id="result-verdict"></p></div>
+        <div class="findings-section"><div class="findings-heading"><h2>Document checks</h2><span id="rule-count" class="count-label"></span></div><p class="muted section-description">Findings from the rule-based validator.</p><div id="rule-findings"></div></div>
+        <div class="findings-section"><div class="findings-heading"><h2>AI review</h2><span id="ai-count" class="count-label"></span></div><p class="muted section-description">Factual inconsistencies and suggestions for correction.</p><div id="ai-findings"></div></div>
+        <p class="small muted">Read both sections before submitting your document to Legal.</p>
+      </section>
+    </main>
+    <footer class="site-footer"><span>MoM Reviewer</span><span>A focused check. A clearer next step.</span></footer>
+  </div>
+  <noscript><p class="noscript">Enable JavaScript to use the document checker and synthetic demo.</p></noscript>
+</body>
+</html>

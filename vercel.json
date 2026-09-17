@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastapi",
+  "buildCommand": "python scripts/prepare_model.py --output model_assets",
+  "functions": {
+    "index.py": {
+      "maxDuration": 300,
+      "excludeFiles": "{data/**,output/**,tests/**,docs/**,.git/**,.env,.env.*,**/__pycache__/**,**/*.pdf,**/*.sqlite*,**/*.db,.venv/**,venv/**,node_modules/**,.vercel/**}"
+    }
+  }
+}

@@ -1,0 +1,2 @@
+# Vercel discovers dependencies at the project root.
+-r backend/requirements.txt
