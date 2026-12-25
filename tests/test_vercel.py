@@ -69,8 +69,6 @@ class VercelTests(unittest.TestCase):
     NO_SYSTEM_VARS = {"VERCEL": "", "VERCEL_ENV": "", "VERCEL_URL": "", "VERCEL_DEPLOYMENT_ID": ""}
 
     def test_blank_environment_values_behave_as_unset(self):
-        # Reproduces the production import crash: a dashboard variable that
-        # exists with an empty value must not be read as an invalid setting.
         for blank in ("", "   ", "\n", "\t"):
             with patch.dict(os.environ, {**self.NO_SYSTEM_VARS, "APP_RUNTIME": blank,
                                          "APP_ENV": blank, "MAX_UPLOAD_MB": blank,
@@ -86,8 +84,6 @@ class VercelTests(unittest.TestCase):
                 self.assertEqual(settings.model_dir, ROOT / "data/models/all-MiniLM-L6-v2")
 
     def test_explicit_runtime_selects_serverless_without_system_variables(self):
-        # A deployment must reach serverless mode and Secure cookies from its own
-        # configuration, never from VERCEL=1 being exposed.
         with patch.dict(os.environ, {**self.NO_SYSTEM_VARS, "APP_RUNTIME": "vercel",
                                      "APP_ENV": "production", "MEMBER_PASSWORD": PASSWORD,
                                      "LLM_BASE_URL": "https://example.invalid/v1",
@@ -105,7 +101,6 @@ class VercelTests(unittest.TestCase):
             self.assertEqual(settings.model_dir, ROOT / "model_assets")
 
     def test_system_variables_alone_still_detect_hosting(self):
-        # When the project does expose them, either marker is enough.
         for marker in ("VERCEL", "VERCEL_ENV", "VERCEL_URL", "VERCEL_DEPLOYMENT_ID"):
             value = "production" if marker == "VERCEL_ENV" else "1"
             with patch.dict(os.environ, {**self.NO_SYSTEM_VARS, marker: value,
@@ -116,7 +111,6 @@ class VercelTests(unittest.TestCase):
                 settings = get_settings()
                 self.assertTrue(settings.serverless, marker)
                 self.assertTrue(settings.production, marker)
-        # A disabled marker must not be mistaken for hosting.
         with patch.dict(os.environ, {**self.NO_SYSTEM_VARS, "VERCEL": "0", "APP_RUNTIME": ""}):
             get_settings.cache_clear()
             self.assertFalse(get_settings().serverless)

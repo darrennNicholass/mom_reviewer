@@ -1,10 +1,3 @@
-"""
-reviewer.py
-
-Panggil OpenAI API dengan prompt dari prompt_builder.py, parse response
-JSON-nya jadi objek Python (LLMFinding, dst).
-"""
-
 from typing import Tuple, List
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field

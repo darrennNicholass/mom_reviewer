@@ -1,24 +1,3 @@
-"""
-rule_based.py
-Rule-Based Validator untuk dokumen MoM yang sudah diparsing (ParsedMoM).
-Tujuan: cek aturan-aturan yang bisa dipastikan benar/salah TANPA AI.
-
-Rule yang diimplementasikan:
-  1. Konsistensi hari vs tanggal di Meeting Countdown (pakai datetime)
-  2. Tiap agenda di Meeting Process punya minimal 1 bullet point
-  3. Meeting Result punya PERSIS 3 poin keputusan
-  4. Section wajib ada isinya
-  5. [BARU] Foto dokumentasi ada di dalam PDF
-  6. [BARU] Signature Block: posisi kiri = anggota AIESEC dengan role
-     tertinggi (selain External Representative) yang hadir di Attendance
-     List; posisi kanan = harus External Representative & namanya cocok
-     dengan Attendance List
-  7. [BARU] Lokasi di kalimat pernyataan Signature Block harus cocok
-     dengan Meeting Location (Conference Room / Conference Line)
-  8. [BARU] Meeting Location harus terisi konsisten: HANYA Building +
-     Conference Room (rapat offline) ATAU HANYA Conference Line +
-     Web Address (rapat online) -- tidak boleh campur atau kosong semua
-"""
 import re
 from datetime import datetime
 from typing import List, Optional
@@ -34,9 +13,6 @@ _DATE_PATTERN = re.compile(
 )
 _WEEKDAY_PATTERN = re.compile(r"\b(" + "|".join(WEEKDAYS) + r")\b", re.IGNORECASE)
 
-# Urutan hierarki role AIESEC dari PALING SENIOR (index 0) ke PALING
-# JUNIOR. Dikonfirmasi langsung oleh user -- dipakai untuk menentukan
-# siapa yang "seharusnya" jadi penandatangan posisi KIRI.
 ROLE_RANK_ORDER = [
     "local committee",
     "team leader",
@@ -65,7 +41,6 @@ def _extract_date(text: str) -> Optional[datetime]:
 
 
 def _is_filled(value: str) -> bool:
-    """Anggap '-' atau string kosong/whitespace sebagai KOSONG."""
     return bool(value and value.strip() and value.strip() != "-")
 
 
@@ -90,9 +65,6 @@ def _names_match(name_a: str, name_b: str) -> bool:
     return a == b or a in b or b in a
 
 
-# ---------------------------------------------------------------------------
-# RULE 1: Konsistensi hari vs tanggal
-# ---------------------------------------------------------------------------
 def check_day_date_consistency(parsed: ParsedMoM) -> List[ValidationIssue]:
     issues: List[ValidationIssue] = []
     if parsed.meeting_countdown is None:
@@ -133,9 +105,6 @@ def check_day_date_consistency(parsed: ParsedMoM) -> List[ValidationIssue]:
     return issues
 
 
-# ---------------------------------------------------------------------------
-# RULE 2: Tiap agenda punya bullet
-# ---------------------------------------------------------------------------
 def check_meeting_process_bullets(parsed: ParsedMoM) -> List[ValidationIssue]:
     issues: List[ValidationIssue] = []
     if parsed.meeting_process is None:
@@ -152,9 +121,6 @@ def check_meeting_process_bullets(parsed: ParsedMoM) -> List[ValidationIssue]:
     return issues
 
 
-# ---------------------------------------------------------------------------
-# RULE 3: Meeting Result harus PERSIS 3 poin
-# ---------------------------------------------------------------------------
 def check_meeting_result_points(parsed: ParsedMoM) -> List[ValidationIssue]:
     issues: List[ValidationIssue] = []
     if parsed.meeting_result is None or not parsed.meeting_result.points:
@@ -174,9 +140,6 @@ def check_meeting_result_points(parsed: ParsedMoM) -> List[ValidationIssue]:
     return issues
 
 
-# ---------------------------------------------------------------------------
-# RULE 4: Section wajib ada isinya
-# ---------------------------------------------------------------------------
 def check_required_sections(parsed: ParsedMoM) -> List[ValidationIssue]:
     issues: List[ValidationIssue] = []
     required = {
@@ -210,9 +173,6 @@ def check_required_sections(parsed: ParsedMoM) -> List[ValidationIssue]:
     return issues
 
 
-# ---------------------------------------------------------------------------
-# RULE 5 [BARU]: Foto dokumentasi harus ada
-# ---------------------------------------------------------------------------
 def check_photo_documentation(parsed: ParsedMoM) -> List[ValidationIssue]:
     issues: List[ValidationIssue] = []
     if not parsed.has_photo_documentation:
@@ -224,9 +184,6 @@ def check_photo_documentation(parsed: ParsedMoM) -> List[ValidationIssue]:
     return issues
 
 
-# ---------------------------------------------------------------------------
-# RULE 6 [BARU]: Signature Block -- posisi kiri & kanan
-# ---------------------------------------------------------------------------
 def check_signature_block(parsed: ParsedMoM) -> List[ValidationIssue]:
     issues: List[ValidationIssue] = []
     sig = parsed.signature_block
@@ -257,7 +214,6 @@ def check_signature_block(parsed: ParsedMoM) -> List[ValidationIssue]:
         parsed.attendance_list.entries if parsed.attendance_list else []
     )
 
-    # --- Cek posisi KANAN: harus External Representative ---
     if EXTERNAL_REP_KEYWORD not in right.role.lower():
         issues.append(ValidationIssue(
             section="Signature Block",
@@ -288,7 +244,6 @@ def check_signature_block(parsed: ParsedMoM) -> List[ValidationIssue]:
                 ),
             ))
 
-    # --- Cek posisi KIRI: harus anggota AIESEC dengan role tertinggi ---
     eligible = []
     for a in attendance_entries:
         if EXTERNAL_REP_KEYWORD in a.title_functional.lower():
@@ -307,10 +262,9 @@ def check_signature_block(parsed: ParsedMoM) -> List[ValidationIssue]:
             ),
         ))
     else:
-        eligible.sort(key=lambda t: t[0])  # rank terkecil = paling senior
+        eligible.sort(key=lambda t: t[0])
         highest_rank, highest_attendee = eligible[0]
         if not _names_match(left.name, highest_attendee.name):
-            # Cek juga apakah nama kiri bahkan ada di Attendance List sama sekali
             in_attendance = any(_names_match(left.name, a.name) for a in attendance_entries)
             if not in_attendance:
                 issues.append(ValidationIssue(
@@ -336,9 +290,6 @@ def check_signature_block(parsed: ParsedMoM) -> List[ValidationIssue]:
     return issues
 
 
-# ---------------------------------------------------------------------------
-# RULE 7 [BARU]: Lokasi di Signature Block harus cocok Meeting Location
-# ---------------------------------------------------------------------------
 def check_signature_location_consistency(parsed: ParsedMoM) -> List[ValidationIssue]:
     issues: List[ValidationIssue] = []
     sig = parsed.signature_block
@@ -382,9 +333,6 @@ def check_signature_location_consistency(parsed: ParsedMoM) -> List[ValidationIs
     return issues
 
 
-# ---------------------------------------------------------------------------
-# RULE 8 [BARU]: Meeting Location harus terisi konsisten
-# ---------------------------------------------------------------------------
 def check_meeting_location_filled(parsed: ParsedMoM) -> List[ValidationIssue]:
     issues: List[ValidationIssue] = []
     loc = parsed.meeting_location
@@ -416,11 +364,7 @@ def check_meeting_location_filled(parsed: ParsedMoM) -> List[ValidationIssue]:
     return issues
 
 
-# ---------------------------------------------------------------------------
-# ENTRYPOINT
-# ---------------------------------------------------------------------------
 def validate_mom(parsed: ParsedMoM) -> List[ValidationIssue]:
-    """Entrypoint utama: jalankan semua rule, gabungkan hasilnya."""
     issues: List[ValidationIssue] = []
     issues.extend(check_required_sections(parsed))
     issues.extend(check_day_date_consistency(parsed))

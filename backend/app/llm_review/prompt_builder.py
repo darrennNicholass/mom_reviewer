@@ -1,32 +1,9 @@
-"""
-prompt_builder.py
-Menyusun prompt teks yang dikirim ke LLM, gabungan dari:
-  1. Isi dokumen baru (ParsedMoM, dirangkum jadi teks ringkas)
-  2. Temuan Rule-Based Validator (supaya LLM tidak cek ulang hal yang
-     sudah pasti -- fokus ke hal yang butuh judgment)
-  3. Contoh-contoh mirip dari RAG (referensi "dokumen yang biasa disetujui")
-CATATAN PERUBAHAN (anti-halusinasi + kurangi nitpick):
-Ditemukan LLM (Gemini) beberapa kali melaporkan temuan yang TIDAK SESUAI
-data asli -- misal bilang "Agenda 3 tidak disebutkan" padahal Agenda 3
-ADA di teks yang dikirim, atau bilang Attendance List kosong padahal ada
-isinya, atau menuduh ada typo yang sebenarnya tidak ada. Ini pola
-halusinasi klasik LLM. Prompt diperketat dengan 2 perubahan:
-  1. WAJIB kutip bukti spesifik dari teks sebelum boleh melaporkan
-     sesuatu "tidak ada"/"kosong"/"salah" -- kalau tidak bisa mengutip
-     buktinya secara langsung, dilarang melaporkan itu sebagai temuan.
-  2. Fokus TUGAS dipersempit -- tidak lagi diminta nge-review "kejelasan
-     narasi" secara umum (itu subjektif dan memicu nitpick berlebihan),
-     hanya fokus ke 2 hal konkret: (a) inkonsistensi/kejanggalan FAKTUAL
-     yang bisa dibuktikan dari teks, (b) perbedaan mencolok dibanding
-     kebiasaan dokumen Legal yang sudah disetujui (dari RAG).
-"""
 from typing import List, Dict, Any
 import json
 from ..parsers.schema import ParsedMoM
 from ..validators.schema import ValidationIssue
 from ..rag.guidance import reference_guidance
 def _summarize_parsed_document(parsed: ParsedMoM) -> str:
-    """Rangkum ParsedMoM jadi teks ringkas yang mudah dibaca LLM."""
     lines = []
     if parsed.header and parsed.abstract:
         lines.append(f"Meeting: {parsed.header.meeting_title}")
@@ -67,10 +44,6 @@ def build_review_prompt(
     validator_issues: List[ValidationIssue],
     rag_examples: List[Dict[str, Any]],
 ) -> list[dict[str, str]]:
-    """
-    Susun prompt lengkap. Diminta output JSON supaya bisa diparsing balik
-    secara otomatis (lihat reviewer.py).
-    """
     document_summary = _summarize_parsed_document(parsed)
     validator_summary = _summarize_validator_issues(validator_issues)
     rag_summary = _summarize_rag_examples(rag_examples)

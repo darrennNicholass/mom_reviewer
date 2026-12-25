@@ -150,24 +150,20 @@ class SecurityTests(unittest.TestCase):
             (root / ".env.example").write_text("MEMBER_PASSWORD=\n", encoding="utf-8")
             source = root / "settings.py"
 
-            # A real secret copied into published source is rejected.
             source.write_text(f'PASSWORD = "{leaked}"\n', encoding="utf-8")
             with self.assertRaises(SystemExit) as error:
                 exporter.refuse_secret_leaks([source], root)
             self.assertIn("MEMBER_PASSWORD", str(error.exception))
             self.assertNotIn(leaked, str(error.exception))
 
-            # The private repository name and pinned commit are also rejected.
             for identifier in ("synthetic-reference-repo", "a" * 40):
                 source.write_text(f"REFERENCE = '{identifier}'\n", encoding="utf-8")
                 with self.assertRaises(SystemExit):
                     exporter.refuse_secret_leaks([source], root)
 
-            # Clean source passes.
             source.write_text("PASSWORD = os.environ['MEMBER_PASSWORD']\n", encoding="utf-8")
             exporter.refuse_secret_leaks([source], root)
 
-            # A filled-in template is a leak even when no source file repeats it.
             (root / ".env.example").write_text(f"MEMBER_PASSWORD={leaked}\n", encoding="utf-8")
             with self.assertRaises(SystemExit) as error:
                 exporter.refuse_secret_leaks([source], root)

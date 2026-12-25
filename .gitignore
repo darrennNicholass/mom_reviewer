@@ -1,18 +1,48 @@
-﻿venv/
+﻿# Virtual environments and dependencies
+venv/
 .venv/
-__pycache__/
-*.pyc
-.env
-*.log
+.phase2-venv/
+node_modules/
 
-# Private preparation/runtime artifacts. Do not publish the original Git history.
-data/
-output/
+# Python bytecode, caches, and coverage
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+.coverage
+htmlcov/
+
+# Build outputs and generated assets
+build/
+dist/
+*.egg-info/
+model_assets/
+.vercel/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+*.swp
+*.swo
+
+# Local environment files and credentials
+.env
 .env.*
 !.env.example
-.phase2-venv/
-.pytest_cache/
-node_modules/
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets.*
+
+# Private preparation and runtime artifacts
+data/
+output/
 *.pdf
 *.sqlite*
 *.db
@@ -20,17 +50,10 @@ node_modules/
 *.npz
 *.onnx
 *.zip
-*.pem
-*.key
-*.p12
-*.pfx
-credentials*.json
-secrets.*
-.coverage
-htmlcov/
-.DS_Store
-Thumbs.db
+
+# IDE and OS artifacts
 .idea/
 .vscode/
-.vercel/
-model_assets/
+.DS_Store
+Thumbs.db
+Desktop.ini

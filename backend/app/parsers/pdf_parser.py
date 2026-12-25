@@ -1,41 +1,3 @@
-"""
-pdf_parser.py
-Parser dokumen Meeting Minutes (MoM) berformat PDF (hasil export Sign.com).
-
-CATATAN PENTING (masih berlaku dari versi sebelumnya):
-Kode ini ditulis ULANG DARI NOL berdasarkan spesifikasi yang sudah
-dikonfirmasi user (lihat komentar tiap fungsi). Bagian yang ditandai
-"ASUMSI" adalah tebakan format yang PALING MUNGKIN benar berdasarkan
-deskripsi, tapi WAJIB divalidasi ulang terhadap PDF asli -- jangan
-anggap final hanya karena logikanya sudah diperbaiki di sini.
-
-PERUBAHAN (v3) -- FIX REGRESI merge_process_table_across_pages:
-Versi v2 memperbaiki kasus tabel Meeting Process yang terpotong halaman
-dengan flag `in_process_table` yang TETAP TRUE untuk SEMUA tabel 3-kolom
-berikutnya sepanjang dokumen begitu tabel Meeting Process asli ketemu.
-Ini TERLALU PERMISIF: tabel lain yang kebetulan 3 kolom (misal Attendance
-List, atau blok teks non-tabel seperti Meeting Location yang salah
-terdeteksi PyMuPDF sebagai tabel 3-kolom "palsu") ikut ter-anggap sebagai
-lanjutan Meeting Process, dan isinya ikut ter-concat ke data Meeting
-Process -- menghasilkan teks acak/tercampur.
-
-FIX v3: tambah DUA syarat sebelum tabel dianggap "lanjutan" tabel proses
-sebelumnya (bukan cuma "3 kolom berikutnya di list"):
-  1. Tabel itu ada di HALAMAN yang PERSIS halaman tabel sebelumnya + 1
-     (bukan cuma "muncul belakangan di list all_tables").
-  2. Kolom pertama BARIS PERTAMA tabel itu KOSONG -- indikasi kuat baris
-     itu memang kelanjutan baris terakhir dari tabel sebelumnya (baris
-     proses baru harusnya punya nomor urut di kolom pertama).
-Kedua syarat ini WAJIB terpenuhi bersamaan (AND), bukan salah satu saja.
-
-Konsekuensi teknis: `extract_text_and_tables` sekarang menyimpan nomor
-halaman per tabel (sebelumnya info ini hilang karena semua tabel dari
-semua halaman di-flatten jadi 1 list `all_tables` tanpa konteks posisi).
-Tipe return `all_tables` berubah dari `List[List[List[str]]]` menjadi
-`List[Tuple[int, List[List[str]]]]` -- setiap elemen sekarang berisi
-(nomor_halaman, isi_tabel). Semua tempat yang sebelumnya mengiterasi
-`all_tables` langsung sebagai list-of-tabel sudah disesuaikan di bawah.
-"""
 import re
 from collections import Counter
 from typing import List, Tuple, Optional, Dict
@@ -45,9 +7,6 @@ from .schema import (
     MeetingLocation, MeetingCountdown, MeetingProcess, ProcessEntry,
     SpeakerTurn, MeetingResult, SignatureEntry, SignatureBlock,
 )
-# ---------------------------------------------------------------------------
-# KONSTANTA
-# ---------------------------------------------------------------------------
 SECTION_HEADINGS = [
     "1. Attendance List",
     "2. Meeting Location",
@@ -56,16 +15,12 @@ SECTION_HEADINGS = [
     "5. Meeting Result",
 ]
 SIGNATURE_BLOCK_MARKER = "We, the signature bearers"
-# Urutan hierarki role AIESEC dari PALING SENIOR ke PALING JUNIOR.
-# Dikonfirmasi langsung oleh user. Dipakai untuk menentukan siapa yang
-# "seharusnya" jadi penandatangan posisi KIRI (anggota AIESEC dengan role
-# tertinggi yang hadir di Attendance List, selain External Representative).
 ROLE_RANK_ORDER = [
-    "local committee",     # rank 0 -- paling senior
-    "team leader",         # rank 1
-    "manager",              # rank 2
-    "staff",                # rank 3
-    "organizing committee", # rank 4 -- paling junior
+    "local committee",
+    "team leader",
+    "manager",
+    "staff",
+    "organizing committee",
 ]
 _UNUSUAL_WHITESPACE = re.compile(r"[\u00a0\u200b\u200c\u200d\ufeff]")
 NOISE_PATTERNS = [
@@ -73,9 +28,6 @@ NOISE_PATTERNS = [
     re.compile(r"^\s*Page\s+\d+\s*(of\s*\d+)?\s*$", re.IGNORECASE),
     re.compile(r"^\s*\d+\s*$"),
 ]
-# ---------------------------------------------------------------------------
-# STEP A -- EKSTRAKSI MENTAH + FILTER NOISE
-# ---------------------------------------------------------------------------
 def _normalize_whitespace(text: str) -> str:
     return _UNUSUAL_WHITESPACE.sub(" ", text)
 def _is_noise(text: str) -> bool:
@@ -100,12 +52,6 @@ def _remove_repeated_breadcrumb(pages_text: List[str]) -> List[str]:
         cleaned.append("\n".join(lines))
     return cleaned
 def extract_text_and_tables(doc: "fitz.Document") -> Tuple[List[str], List[Tuple[int, List[List[str]]]]]:
-    """
-    PERUBAHAN v3: `all_tables` sekarang berisi tuple (page_num, table)
-    per tabel, BUKAN cuma `table` mentah -- supaya
-    `merge_process_table_across_pages` bisa mengecek kedekatan halaman
-    antar tabel, bukan cuma urutan kemunculannya di list.
-    """
     pages_text: List[str] = []
     all_tables: List[Tuple[int, List[List[str]]]] = []
     for page_num, page in enumerate(doc):
@@ -126,9 +72,6 @@ def extract_text_and_tables(doc: "fitz.Document") -> Tuple[List[str], List[Tuple
                     kept_lines.append(line)
         pages_text.append("\n".join(kept_lines))
     return _remove_repeated_breadcrumb(pages_text), all_tables
-# ---------------------------------------------------------------------------
-# STEP B -- SPLIT SECTION
-# ---------------------------------------------------------------------------
 def _fuzzy_phrase_pattern(phrase: str) -> str:
     words = phrase.split()
     return r"\s+".join(re.escape(w) for w in words)
@@ -152,23 +95,7 @@ def split_sections(full_text: str) -> dict:
                 section_text = section_text[: sig_match.start()]
         sections[heading] = section_text.strip()
     return sections
-# ---------------------------------------------------------------------------
-# STEP C -- PARSER PER SECTION
-# ---------------------------------------------------------------------------
 def parse_header_and_abstract(text: str) -> Tuple[DocumentHeader, Abstract]:
-    """
-    FIX BUG (penting): versi lama menebak isi tiap baris satu-per-satu
-    ("kalau field X belum keisi, baris ini PASTI field X"). Ini gagal
-    kalau judul rapat wrap ke lebih dari 1 baris -- sisa kata dari judul
-    (misal kata "Meeting" doang di baris ke-2) malah ke-anggap sebagai
-    ORGANIZATION, bukan bagian dari judul. Ini penyebab nyata kasus field
-    'Organisasi' kebaca ngaco (bukan murni halusinasi LLM, tapi data yang
-    memang salah sejak parsing).
-    FIX: potong teks berdasarkan 3 LABEL ANCHOR yang selalu ada di format
-    ini ("MINUTES OF MEETING", "Recorded by:", "Abstract"), baru parse
-    ISI TIAP SEGMEN secara terpisah -- jauh lebih robust terhadap judul
-    yang wrap ke banyak baris.
-    """
     header = DocumentHeader()
     abstract = Abstract()
     label_pattern = re.compile(
@@ -177,14 +104,11 @@ def parse_header_and_abstract(text: str) -> Tuple[DocumentHeader, Abstract]:
     )
     matches = list(label_pattern.finditer(text))
     if not matches:
-        # Fallback kalau label sama sekali tidak ketemu.
         lines = [l.strip() for l in text.split("\n") if l.strip()]
         if lines:
             header.meeting_title = lines[0]
             abstract.meeting_name = lines[0]
         return header, abstract
-    # Segmen SEBELUM label pertama = judul rapat (gabungkan semua baris,
-    # supaya judul yang wrap ke banyak baris tetap utuh jadi 1 string).
     title_segment = text[: matches[0].start()].strip()
     header.meeting_title = " ".join(title_segment.split())
     abstract.meeting_name = header.meeting_title
@@ -208,23 +132,6 @@ def parse_header_and_abstract(text: str) -> Tuple[DocumentHeader, Abstract]:
                     abstract.organization = line
     return header, abstract
 def parse_attendance_table(raw_rows: List[List[str]]) -> AttendanceList:
-    """
-    FIX BUG: kalau nama atau title/functional seseorang wrap ke lebih
-    dari 1 baris fisik di PDF (nama lengkap dan jabatan panjang
-    dapat terpecah menjadi beberapa baris), PyMuPDF's find_tables()
-    kadang mendeteksi ini sebagai BEBERAPA BARIS TABEL TERPISAH, bukan
-    1 baris utuh dengan sel yang berisi newline internal. Versi lama
-    tidak punya logika merge sama sekali untuk kasus ini (beda dengan
-    merge_process_table_across_pages yang sudah menangani hal serupa),
-    sehingga fragmen nama/title itu masing-masing jadi ENTRI ATTENDANCE
-    SENDIRI-SENDIRI yang tidak lengkap (nama tanpa role/presence).
-
-    FIX: baris yang kolom PRESENCE-nya (kolom terakhir) KOSONG, padahal
-    ada entri sebelumnya yang sudah tercatat, dianggap KELANJUTAN baris
-    sebelumnya (indikasi kuat: baris attendance yang sah selalu punya
-    presence terisi) -- nama & title-nya digabung ke entri terakhir,
-    bukan dibuat entri baru.
-    """
     result = AttendanceList()
     if not raw_rows:
         return result
@@ -283,36 +190,6 @@ def parse_meeting_countdown(text: str) -> MeetingCountdown:
         end_time=kv["Meeting Schedule End"],
     )
 def merge_process_table_across_pages(all_tables: List[Tuple[int, List[List[str]]]]) -> List[List[str]]:
-    """
-    Gabungkan tabel Meeting Process yang terpotong antar halaman TANPA
-    header berulang.
-
-    FIX BUG v2 (sudah ada sebelumnya): PyMuPDF mendeteksi tabel yang
-    terpotong halaman sebagai OBJEK TABEL TERPISAH, dan fragmen di halaman
-    berikutnya TIDAK PUNYA baris header sama sekali -- baris pertamanya
-    langsung berisi DATA (kelanjutan baris terakhir dari fragmen
-    sebelumnya).
-
-    FIX BUG v3 (perbaikan sekarang): versi v2 menganggap tabel "lanjutan"
-    hanya berdasarkan "3 kolom berikutnya di urutan list", tanpa cek
-    apa pun soal HALAMAN atau ISI baris pertamanya -- ini menyebabkan
-    tabel-tabel TIDAK BERKAITAN yang kebetulan 3 kolom (misal Attendance
-    List, atau blok teks non-tabel yang salah terdeteksi PyMuPDF sebagai
-    tabel 3-kolom "palsu") ikut ter-anggap lanjutan, dan isinya ikut
-    ter-concat -- menghasilkan teks acak/tercampur.
-
-    Sekarang sebuah tabel HANYA dianggap "lanjutan" tabel proses
-    sebelumnya kalau KEDUA syarat berikut terpenuhi BERSAMAAN:
-      1. Halamannya PERSIS halaman tabel sebelumnya + 1 (bukan cuma
-         "muncul belakangan di list").
-      2. Kolom pertama BARIS PERTAMA tabel itu KOSONG -- indikasi kuat
-         baris itu memang kelanjutan baris terakhir sebelumnya (baris
-         proses baru yang sah punya nomor urut di kolom pertama, jadi
-         TIDAK akan kosong).
-    Kalau salah satu syarat gagal, tabel itu TIDAK digabung -- flag
-    "sedang di tabel proses" direset, supaya tabel-tabel setelahnya juga
-    tidak ikut ke-anggap lanjutan secara keliru.
-    """
     merged: List[List[str]] = []
     last_accepted_page: Optional[int] = None
     for page_num, table in all_tables:
@@ -336,9 +213,6 @@ def merge_process_table_across_pages(all_tables: List[Tuple[int, List[List[str]]
             rows = table
             last_accepted_page = page_num
         else:
-            # Bukan header baru dan bukan lanjutan yang valid -> reset,
-            # supaya tabel-tabel berikutnya tidak ikut ke-anggap lanjutan
-            # dari tabel proses yang sudah lama berlalu.
             last_accepted_page = None
             continue
         for row in rows:
@@ -396,32 +270,7 @@ def parse_meeting_result(text: str) -> MeetingResult:
             result.points[-1] += " " + line
     result.intro = " ".join(intro_lines).strip()
     return result
-# ---------------------------------------------------------------------------
-# STEP D -- SIGNATURE BLOCK (posisi kiri/tengah/kanan, berbasis koordinat X)
-# ---------------------------------------------------------------------------
 def parse_signature_statement(full_text: str) -> Tuple[str, str]:
-    """
-    Ekstrak kalimat lengkap "We, the signature bearers, proclaim that ...
-    has happened on <tanggal>, in <lokasi>" dari teks penuh, plus lokasi
-    yang disebut di situ (bagian setelah kata "in" terakhir).
-
-    FIX BUG v3.1 (lanjutan dari fix titik-pertama sebelumnya): berhenti
-    HANYA di "titik pertama setelah marker" ternyata bisa GAGAL TOTAL
-    kalau di dokumen tertentu titik itu tidak ke-ekstrak bersih oleh
-    PyMuPDF (misal karakternya hilang/kepotong saat parsing teks) --
-    hasilnya regex tidak nemu titik sama sekali dalam batas wajar, dan
-    fungsi ini pulang dengan string kosong padahal kalimatnya sebenarnya
-    ADA dan BENAR di dokumen.
-
-    FIX: sekarang dipakai 3 kandidat penanda "akhir kalimat" sekaligus --
-    (a) titik pertama, (b) baris kosong ganda, (c) awal teks placeholder
-    gambar "[insert ..." yang SELALU muncul tepat setelah kalimat ini di
-    template dokumen ini -- lalu dipilih mana pun yang PALING AWAL
-    muncul. Kalau ketiganya sama sekali tidak ketemu, dibatasi jendela
-    pencarian ke MAX_WINDOW karakter sebagai jaring pengaman terakhir,
-    supaya tetap ada hasil (bukan gagal total kosong) dan tetap tidak
-    "kebablasan" menangkap sampai signature block seperti bug sebelumnya.
-    """
     MAX_WINDOW = 400
     marker_pattern = _fuzzy_phrase_pattern(SIGNATURE_BLOCK_MARKER)
     marker_match = re.search(marker_pattern, full_text, re.IGNORECASE)
@@ -536,9 +385,6 @@ def parse_signature_block(doc: "fitz.Document") -> Optional[SignatureBlock]:
         label = position_labels[col_idx] if col_idx < len(position_labels) else f"col{col_idx}"
         entries.append(SignatureEntry(position=label, name=name, role=role))
     return SignatureBlock(entries=entries)
-# ---------------------------------------------------------------------------
-# STEP E -- DETEKSI FOTO DOKUMENTASI
-# ---------------------------------------------------------------------------
 def detect_photo_documentation(doc: "fitz.Document", min_dimension: int = 150) -> bool:
     """
     Cek apakah ada gambar ter-embed di PDF dengan ukuran signifikan
@@ -556,9 +402,6 @@ def detect_photo_documentation(doc: "fitz.Document", min_dimension: int = 150) -
             if width >= min_dimension and height >= min_dimension:
                 return True
     return False
-# ---------------------------------------------------------------------------
-# ENTRYPOINT
-# ---------------------------------------------------------------------------
 def parse_mom_pdf(pdf_path: str) -> ParsedMoM:
     parsed = ParsedMoM(source_file=pdf_path)
     doc = fitz.open(pdf_path)
@@ -572,8 +415,6 @@ def parse_mom_pdf(pdf_path: str) -> ParsedMoM:
     if not abstract.date:
         parsed.warnings.append("Abstract: date tidak terbaca")
     attendance = AttendanceList()
-    # PERUBAHAN v3: all_tables sekarang berisi tuple (page_num, table),
-    # jadi loop ini di-unpack sesuai format baru.
     for _page_num, table in all_tables:
         if table and len(table[0]) >= 3 and re.search(r"name", table[0][0], re.IGNORECASE):
             attendance = parse_attendance_table(table)

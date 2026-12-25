@@ -1,12 +1,3 @@
-"""
-pipeline.py
-
-Entrypoint utama Step 5: gabungkan SEMUA komponen (parser, validator,
-RAG, LLM) jadi satu fungsi `review_document`.
-
-Ini fungsi yang nanti dipanggil endpoint FastAPI /upload.
-"""
-
 from ..parsers.pdf_parser import parse_mom_pdf
 from ..validators.rule_based import validate_mom
 from ..rag.query import search_similar_chunks
@@ -23,25 +14,12 @@ def review_document(
     rag_top_k: int = 5,
     llm_base_url: str = None,
 ) -> ReviewReport:
-    """
-    Alur lengkap:
-      1. Parse PDF -> ParsedMoM (Step 2)
-      2. Validasi -> ValidationIssue list (Step 3)
-      3. Cari contoh mirip dari RAG (Step 4) -- fokus di section
-         meeting_process & meeting_result, karena itu yang paling
-         butuh judgment "kejelasan isi"
-      4. Susun prompt, kirim ke LLM (Step 5)
-      5. Gabungkan semua jadi satu ReviewReport
-    """
     try:
         parsed = parse_mom_pdf(pdf_path)
     except Exception:
         raise ReviewError("invalid_pdf") from None
     validator_issues = validate_mom(parsed)
 
-    # Query RAG pakai ringkasan Meeting Result sebagai "kata kunci pencarian",
-    # karena itu bagian paling representatif untuk cari dokumen dengan
-    # topik/hasil kesepakatan yang mirip.
     query_text = ""
     if parsed.meeting_result and parsed.meeting_result.points:
         query_text = " ".join(parsed.meeting_result.points)
